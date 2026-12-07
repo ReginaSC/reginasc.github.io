@@ -219,16 +219,17 @@
         <h2 id="input-title" style="margin:0 0 22px;font-size:1.2rem">退学信息</h2>
         <div class="field">
           <label for="withdrawal-date">退学日期</label>
-          <input id="withdrawal-date" type="date" value="2026-07-06" required>
+          <input id="withdrawal-date" type="date" required>
         </div>
 
         <fieldset class="field">
-          <legend>寝室人数</legend>
+          <legend>住宿费选项</legend>
           <div class="dorms">
             <label class="dorm-option"><input type="radio" name="dorm" value="10"><span><strong>10 人寝</strong><small>¥480 / 学年</small></span></label>
             <label class="dorm-option"><input type="radio" name="dorm" value="8"><span><strong>8 人寝</strong><small>¥600 / 学年</small></span></label>
             <label class="dorm-option"><input type="radio" name="dorm" value="6" checked><span><strong>6 人寝</strong><small>¥800 / 学年</small></span></label>
             <label class="dorm-option"><input type="radio" name="dorm" value="4"><span><strong>4 人寝</strong><small>¥1,200 / 学年</small></span></label>
+            <label class="dorm-option"><input type="radio" name="dorm" value="0"><span><strong>未交寝室费</strong><small>¥0 / 学年</small></span></label>
           </div>
         </fieldset>
 
@@ -253,12 +254,12 @@
 
   <script>
     const TUITION = 6000;
-    const DORM_FEES = { 10: 480, 8: 600, 6: 800, 4: 1200 };
+    const DORM_FEES = { 10: 480, 8: 600, 6: 800, 4: 1200, 0: 0 };
     const CHARGE_MONTHS = [9, 10, 11, 12, 1, 3, 4, 5, 6, 7];
     const money = value => new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(value);
 
     function calculateRefund(dateText, dormCapacity) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText) || !DORM_FEES[dormCapacity]) throw new Error("请输入有效日期和寝室人数");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText) || !Object.hasOwn(DORM_FEES, dormCapacity)) throw new Error("请输入有效日期和寝室人数");
       const [year, month, day] = dateText.split("-").map(Number);
       const daysInMonth = new Date(year, month, 0).getDate();
       if (day < 1 || day > daysInMonth) throw new Error("请输入有效日期");
@@ -308,8 +309,13 @@
 
     dateInput.addEventListener("input", () => dateInput.value && render());
     dormInputs.forEach(input => input.addEventListener("change", () => render()));
+    const today = new Date();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+    dateInput.value = `${today.getFullYear()}-${month}-${day}`;
     render();
 
+    console.assert(calculateRefund("2026-07-06", 0).refund === 484, "验算失败：7 月 6 日、未交寝室费应退 484 元");
     console.assert(calculateRefund("2026-07-06", 6).refund === 548, "验算失败：7 月 6 日、6 人寝应退 548 元");
 
     if (document.modelContext?.registerTool) {
@@ -321,14 +327,14 @@
           type: "object",
           properties: {
             withdrawalDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "退学日期，格式为 YYYY-MM-DD" },
-            dormCapacity: { type: "integer", enum: [10, 8, 6, 4], description: "寝室人数" }
+            dormCapacity: { type: "integer", enum: [10, 8, 6, 4, 0], description: "寝室人数，0 表示未交寝室费" }
           },
           required: ["withdrawalDate", "dormCapacity"],
           additionalProperties: false
         },
         annotations: { readOnlyHint: false, untrustedContentHint: false },
         execute(input) {
-          if (!input || typeof input.withdrawalDate !== "string" || ![10, 8, 6, 4].includes(input.dormCapacity)) throw new Error("请输入有效日期和寝室人数");
+          if (!input || typeof input.withdrawalDate !== "string" || ![10, 8, 6, 4, 0].includes(input.dormCapacity)) throw new Error("请输入有效日期和寝室人数");
           dateInput.value = input.withdrawalDate;
           document.querySelector(`input[name="dorm"][value="${input.dormCapacity}"]`).checked = true;
           const result = render(input.withdrawalDate, input.dormCapacity);
